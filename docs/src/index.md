@@ -15,7 +15,7 @@ standard error. The [Method](@ref) page describes the estimator.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/mattiasvillani/MargLikeGibbsOutput.jl")
+Pkg.add(url = "https://github.com/compbayes/MargLikeGibbsOutput.jl")
 ```
 
 ## Quick start
