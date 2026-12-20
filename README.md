@@ -1,7 +1,7 @@
 # MargLikeGibbsOutput.jl
 
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://mattiasvillani.github.io/MargLikeGibbsOutput.jl/dev)
-[![CI](https://github.com/mattiasvillani/MargLikeGibbsOutput.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/mattiasvillani/MargLikeGibbsOutput.jl/actions/workflows/CI.yml)
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://compbayes.github.io/MargLikeGibbsOutput.jl/dev)
+[![CI](https://github.com/compbayes/MargLikeGibbsOutput.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/compbayes/MargLikeGibbsOutput.jl/actions/workflows/CI.yml)
 
 Estimation of the marginal likelihood from the output of a Gibbs sampler, by the method of
 
@@ -17,7 +17,7 @@ the estimated log marginal likelihood with its numerical standard error.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/mattiasvillani/MargLikeGibbsOutput.jl")
+Pkg.add(url = "https://github.com/compbayes/MargLikeGibbsOutput.jl")
 ```
 
 ## Example
@@ -56,7 +56,7 @@ estimate.nse          # its numerical standard error
 
 ## Documentation
 
-The [documentation](https://mattiasvillani.github.io/MargLikeGibbsOutput.jl/dev) describes
+The [documentation](https://compbayes.github.io/MargLikeGibbsOutput.jl/dev) describes
 the method, latent data and the choice of evaluation point, and has one page for each
 example. The pages are generated from the scripts in `examples`:
 
