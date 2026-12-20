@@ -15,9 +15,11 @@ the estimated log marginal likelihood with its numerical standard error.
 
 ## Installation
 
-```julia
-using Pkg
-Pkg.add(url = "https://github.com/compbayes/MargLikeGibbsOutput.jl")
+The package is in the [CompBayesRegistry](https://github.com/compbayes/CompBayesRegistry),
+which must first be added to your Julia. Type `]` in the Julia REPL, followed by
+```
+registry add https://github.com/compbayes/CompBayesRegistry.git
+add MargLikeGibbsOutput
 ```
 
 ## Example
