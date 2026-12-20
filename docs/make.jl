@@ -15,7 +15,7 @@ makedocs(;
     authors = "Mattias Villani",
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", "false") == "true",
-        canonical = "https://mattiasvillani.github.io/MargLikeGibbsOutput.jl",
+        canonical = "https://compbayes.github.io/MargLikeGibbsOutput.jl",
         edit_link = "main",
     ),
     pages = [
@@ -26,4 +26,4 @@ makedocs(;
     ],
 )
 
-deploydocs(; repo = "github.com/mattiasvillani/MargLikeGibbsOutput.jl.git", devbranch = "main")
+deploydocs(; repo = "github.com/compbayes/MargLikeGibbsOutput.jl.git", devbranch = "main")
