@@ -19,6 +19,7 @@ gibbs
 ```@docs
 chib
 ChibEstimate
+pairednse
 posteriormean
 posteriormode
 ```

@@ -1,5 +1,5 @@
 using MargLikeGibbsOutput
-using Distributions, LinearAlgebra, Random, Test
+using Distributions, LinearAlgebra, Random, Statistics, Test
 
 @testset "MargLikeGibbsOutput" begin
 
@@ -59,6 +59,51 @@ using Distributions, LinearAlgebra, Random, Test
         draws = gibbs(rng, model, data, prior, init; ndraws = 500, burnin = 100)
         @test length(draws) == 500
         @test posteriormean(draws, nothing).β₁ ≈ sum(d.β₁ for d in draws) / 500
+    end
+
+    @testset "pairednse: estimates from common random numbers" begin
+        # y ~ N(x₁β₁ + x₂β₂, I) with βⱼ ~ N(0, 1/κ): two normal blocks, so the runs for the
+        # full and the training data take the same random numbers and stay in step
+        rng = Xoshiro(3)
+        n = 30
+        data = (x₁ = randn(rng, n), x₂ = randn(rng, n))
+        data = (; data..., y = data.x₁ - 0.5data.x₂ + randn(rng, n))
+        β_conditional(x, residual, κ) = Normal(dot(x, residual) / (dot(x, x) + κ), 1 / sqrt(dot(x, x) + κ))
+        model = GibbsModel(
+            conditionals = (
+                β₁ = (s, data, κ) -> β_conditional(data.x₁, data.y - data.x₂ * s.β₂, κ),
+                β₂ = (s, data, κ) -> β_conditional(data.x₂, data.y - data.x₁ * s.β₁, κ),
+            ),
+            loglik = (θ, data) -> sum(logpdf.(Normal.(data.x₁ * θ.β₁ + data.x₂ * θ.β₂, 1), data.y)),
+            logprior = (θ, κ) -> logpdf(Normal(0, 1 / sqrt(κ)), θ.β₁) + logpdf(Normal(0, 1 / sqrt(κ)), θ.β₂),
+        )
+        training = map(x -> x[1:29], data)  # CRN pays off when the overlap is large
+        init = (β₁ = 0.0, β₂ = 0.0)
+        # Both runs are evaluated at the same point. With a point of their own, the conditional
+        # densities at the two points can respond to the shared draws in opposite directions.
+        θstar = chib(Xoshiro(0), model, data, 2.0, init).θstar
+        pair(seed) = [chib(Xoshiro(seed), model, d, 2.0, init; ndraws = 500, burnin = 100, θstar)
+                      for d in (data, training)]
+
+        full, train = pair(1)
+        @test pairednse([1], [full]) ≈ full.nse
+        @test length(full.errorterms) == 500
+        @test full.lags == 10
+
+        # The paired NSE matches the spread of the differences, and is below the NSE that the
+        # same estimates would have from independent runs (about 1.5 times as large here)
+        pairs = pair.(1:300)
+        differences = [f.logmarglik - t.logmarglik for (f, t) in pairs]
+        paired = sqrt(mean(pairednse([1, -1], p)^2 for p in pairs))
+        independent = sqrt(mean(f.nse^2 + t.nse^2 for (f, t) in pairs))
+        @test paired ≈ std(differences) rtol = 0.15
+        @test paired < 0.8 * independent
+
+        @test_throws ArgumentError pairednse([1], [full, train])
+        short = chib(Xoshiro(1), model, training, 2.0, init; ndraws = 400, burnin = 100)
+        @test_throws ArgumentError pairednse([1, -1], [full, short])
+        lagged = chib(Xoshiro(1), model, training, 2.0, init; ndraws = 500, burnin = 100, lags = 20)
+        @test_throws ArgumentError pairednse([1, -1], [full, lagged])
     end
 
     @testset "latent data: probit regression of Chib (1995), Table 2" begin
