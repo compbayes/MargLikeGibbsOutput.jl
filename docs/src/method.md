@@ -99,7 +99,9 @@ the standard error of the mean of the ``u^{(g)}``, with ``a`` estimated by
 [`ChibEstimate`](@ref). The draws are autocorrelated, so the standard error is
 ``\sqrt{2\pi S_u(0)/G}``, where ``S_u(0)`` is the spectral density of the ``u^{(g)}`` at
 frequency zero. This is the paper's ``\sqrt{a'\, \widehat{\text{var}}(\hat h)\, a}``,
-computed from one series instead of the ``B \times B`` matrix.
+computed from one series instead of the ``B \times B`` matrix: for a fixed ``a``, the spectral
+density of ``u^{(g)} = a' h^{(g)}`` is ``a' S_h(0)\, a``, so only a univariate spectral density
+is needed. (For the Newey-West estimator the two computations are identical.)
 
 By default, ``2\pi S_u(0)`` comes from an autoregression fitted by Yule-Walker, with the
 order chosen by AIC up to ``\lfloor 10 \log_{10} G \rfloor``, as `spectrum0.ar` in the R
