@@ -1,7 +1,7 @@
 name = "MargLikeGibbsOutput"
 uuid = "f9799aad-b3fd-40b1-8125-3a6e42e29d64"
 authors = ["Mattias Villani"]
-version = "0.1.0"
+version = "0.1.1"
 
 [deps]
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
