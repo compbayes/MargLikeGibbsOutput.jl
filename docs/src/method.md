@@ -106,6 +106,27 @@ numerical standard error of ``\ln \hat m(y)`` is
 The standard error measures the variation of the estimate over repeated simulations
 with ``\theta^*`` fixed.
 
+Equivalently, the error of ``\ln \hat m(y)`` is minus the error of the mean of
+``u^{(g)} = a' h^{(g)}``, and the numerical standard error is the standard error of that
+mean, with the long-run variance of ``u^{(g)}``. The ``u^{(g)}`` are stored as
+`errorterms` in the [`ChibEstimate`](@ref).
+
+### Estimates from common random numbers
+
+A difference of log marginal likelihoods for heavily overlapping data, such as
+``\ln \hat m(y) - \ln \hat m(y_{1:t})``, is much more accurate if both runs start from the
+same random number state. Their errors are then positively correlated and largely cancel,
+but their standard errors no longer add in quadrature. [`combinednse`](@ref) gives the
+numerical standard error of any linear combination ``\sum_k c_k \ln \hat m_k`` of such
+estimates. Draw ``g`` of each run used the same random numbers, so the draws come in pairs,
+as in a paired comparison of two means: the combination is formed draw by draw,
+``\sum_k c_k u_k^{(g)}``, and its standard error is that of the mean of this one series.
+
+This needs the runs to stay in step. A rejection sampler can take more random numbers in
+one run than in another, after which draw ``g`` of one run lines up with draw ``g + s`` of
+the other. The correlation at lags beyond `lags` is then missed, and the standard error is
+too large, up to that of independent runs; a larger `lags` recovers some of it.
+
 ## When the sampler does not mix
 
 The estimator assumes that the Gibbs sampler explores the whole posterior. If the
