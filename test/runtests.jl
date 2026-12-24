@@ -88,7 +88,7 @@ using Distributions, LinearAlgebra, Random, Statistics, Test
         full, train = pair(1)
         @test pairednse([1], [full]) ≈ full.nse
         @test length(full.errorterms) == 500
-        @test full.lags == 10
+        @test isnothing(full.lags)
 
         # The paired NSE matches the spread of the differences, and is below the NSE that the
         # same estimates would have from independent runs (about 1.5 times as large here)
@@ -104,6 +104,49 @@ using Distributions, LinearAlgebra, Random, Statistics, Test
         @test_throws ArgumentError pairednse([1, -1], [full, short])
         lagged = chib(Xoshiro(1), model, training, 2.0, init; ndraws = 500, burnin = 100, lags = 20)
         @test_throws ArgumentError pairednse([1, -1], [full, lagged])
+    end
+
+    @testset "spectral density at frequency zero" begin
+        rng = Xoshiro(7)
+        iid = randn(rng, 100_000)
+        @test MargLikeGibbsOutput.arspectrum0(iid) ≈ 1 atol = 0.05
+        @test MargLikeGibbsOutput.longrunvariance(iid, 10) ≈ 1 atol = 0.05
+        # AR(1) with φ = 0.9 and unit innovations: 2πS(0) = 1/(1 − φ)² = 100
+        ar1 = zeros(100_000)
+        for t in 2:length(ar1)
+            ar1[t] = 0.9 * ar1[t-1] + randn(rng)
+        end
+        @test MargLikeGibbsOutput.arspectrum0(ar1) ≈ 100 rtol = 0.15
+        @test MargLikeGibbsOutput.longrunvariance(ar1, 10) < 50   # ten lags are far too few
+        @test MargLikeGibbsOutput.arspectrum0(fill(2.0, 10)) == 0
+    end
+
+    @testset "NSE of a slowly mixing sampler" begin
+        # Two strongly correlated covariates make the Gibbs sampler for β₁ and β₂ mix slowly
+        rng = Xoshiro(4)
+        n, ρ = 50, 0.97
+        x₁ = randn(rng, n)
+        x₂ = ρ * x₁ + sqrt(1 - ρ^2) * randn(rng, n)
+        data = (; x₁, x₂, y = x₁ + x₂ + randn(rng, n))
+        β_conditional(x, residual, κ) = Normal(dot(x, residual) / (dot(x, x) + κ), 1 / sqrt(dot(x, x) + κ))
+        model = GibbsModel(
+            conditionals = (
+                β₁ = (s, data, κ) -> β_conditional(data.x₁, data.y - data.x₂ * s.β₂, κ),
+                β₂ = (s, data, κ) -> β_conditional(data.x₂, data.y - data.x₁ * s.β₁, κ),
+            ),
+            loglik = (θ, data) -> sum(logpdf.(Normal.(data.x₁ * θ.β₁ + data.x₂ * θ.β₂, 1), data.y)),
+            logprior = (θ, κ) -> logpdf(Normal(0, 1 / sqrt(κ)), θ.β₁) + logpdf(Normal(0, 1 / sqrt(κ)), θ.β₂),
+        )
+        init = (β₁ = 0.0, β₂ = 0.0)
+        θstar = chib(Xoshiro(0), model, data, 1.0, init; ndraws = 50_000).θstar
+        estimates = [chib(Xoshiro(s), model, data, 1.0, init; ndraws = 2000, burnin = 200, θstar)
+                     for s in 1:300]
+        sd = std(e.logmarglik for e in estimates)
+        # The autoregression gets the NSE right (measured: 0.99 of the sd), and Newey-West with
+        # the paper's 10 lags understates it (0.83)
+        @test mean(e.nse for e in estimates) ≈ sd rtol = 0.15
+        newey = [sqrt(MargLikeGibbsOutput.longrunvariance(e.errorterms, 10) / 2000) for e in estimates]
+        @test mean(newey) < 0.9 * sd
     end
 
     @testset "latent data: probit regression of Chib (1995), Table 2" begin

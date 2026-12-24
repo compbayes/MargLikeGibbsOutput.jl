@@ -16,7 +16,8 @@ identity `ln m(y) = ln f(y|θ*) + ln π(θ*) - ln π(θ*|y)`.
   delta method, the Monte Carlo error of `logmarglik` is minus the error of their mean, so the
   NSE is the standard error of that mean. [`pairednse`](@ref) uses them to combine
   estimates from runs with common random numbers.
-- `lags`: the number of lags of the Newey-West estimate in the NSE.
+- `lags`: the spectral density estimate in the NSE: `nothing` for the autoregression, or the
+  number of lags of a Newey-West estimate.
 """
 struct ChibEstimate{T<:NamedTuple,O<:NamedTuple}
     logmarglik::Float64
@@ -26,7 +27,7 @@ struct ChibEstimate{T<:NamedTuple,O<:NamedTuple}
     logordinates::O
     θstar::T
     errorterms::Vector{Float64}
-    lags::Int
+    lags::Union{Nothing,Int}
 end
 
 Base.show(io::IO, e::ChibEstimate) = print(io, "ChibEstimate(log marginal likelihood = ",
@@ -52,7 +53,7 @@ posteriormode(draws, logposterior) = argmax(logposterior, draws)
 
 """
     chib([rng], model::GibbsModel, data, prior, init;
-         ndraws = 10_000, burnin = 1_000, lags = 10, θstar = posteriormean)
+         ndraws = 10_000, burnin = 1_000, lags = nothing, θstar = posteriormean)
 
 Estimate the log marginal likelihood of `model` by the method of Chib (1995).
 
@@ -67,12 +68,17 @@ is either a `NamedTuple` with a value for each block or a function
 sampler, such as [`posteriormean`](@ref) or [`posteriormode`](@ref).
 
 The numerical standard error follows Section 3 of the paper: the delta method applied to
-a Newey-West estimate, with `lags` lags, of the variance of the estimated ordinates.
+the variance of the estimated ordinates, which needs the spectral density at frequency zero
+of the autocorrelated draws. By default (`lags = nothing`) it comes from an autoregression
+with the order chosen by AIC, as `spectrum0.ar` in the R package coda. An integer `lags`
+gives the Newey-West estimate of the paper with that many lags instead, which understates
+the NSE for slowly mixing samplers unless `lags` is large; the paper uses 10.
 
 Returns a [`ChibEstimate`](@ref).
 """
 function chib(rng::AbstractRNG, model::GibbsModel, data, prior, init::NamedTuple;
-        ndraws = 10_000, burnin = 1_000, lags = 10, θstar = posteriormean)
+        ndraws = 10_000, burnin = 1_000, lags::Union{Nothing,Integer} = nothing,
+        θstar = posteriormean)
     θstar = evaluationpoint(θstar, rng, model, data, prior, init; ndraws, burnin)
     logh = logconditionals(rng, model, data, prior, merge(init, θstar); ndraws, burnin)
     logordinates = vec(logsumexp(logh; dims = 1)) .- log(ndraws)
@@ -121,14 +127,15 @@ then correlated, and the NSEs of the estimates do not add.
 
 The combination is formed draw by draw, `∑ₖ cₖ uₖ⁽ᵍ⁾`, from the `errorterms` `uₖ` of the
 estimates, and the NSE is the standard error of its mean. This is the standard error of the
-mean of paired differences, with a Newey-West long-run variance since the draws are
-autocorrelated. For one estimate and `coefficients = [1]`, it is the estimate's own `nse`.
+mean of paired differences, with the same spectral density estimate (`lags`) as the
+estimates' own NSEs, since the draws are autocorrelated. For one estimate and
+`coefficients = [1]`, it is the estimate's own `nse`.
 
 The estimates need the same number of draws and the same `lags`. The NSE assumes that the
-paired terms are correlated only within `lags` draws. If the runs fall out of step, for
-example because a rejection sampler takes more random numbers in one of them, draw `g` of one
-run may be correlated with draw `g + s` of another for some `s > lags`. The NSE then
-overstates the error, up to the NSE of independent runs.
+paired terms are correlated only at short lags. If the runs fall out of step, for example
+because a rejection sampler takes more random numbers in one of them, draw `g` of one run may
+be correlated with draw `g + s` of another for a large `s`. The NSE then overstates the error,
+up to the NSE of independent runs.
 
 # Examples
 The PML `ln m̂(y) − ln m̂(y_train)` from the same random number state:
@@ -144,17 +151,50 @@ function pairednse(coefficients, estimates::AbstractVector{<:ChibEstimate})
     allequal(length(e.errorterms) for e in estimates) ||
         throw(ArgumentError("the estimates must have the same number of draws"))
     allequal(e.lags for e in estimates) ||
-        throw(ArgumentError("the estimates must have the same number of lags"))
+        throw(ArgumentError("the estimates must have the same lags"))
     combined = sum(c * e.errorterms for (c, e) in zip(coefficients, estimates))
     return meannse(combined, first(estimates).lags)
 end
 
 # The standard error of the mean of the autocorrelated series x.
-meannse(x, lags) = sqrt(longrunvariance(x, lags) / length(x))
+meannse(x, lags) = sqrt(spectrum0(x, lags) / length(x))
 
-# Newey-West estimate of 2πS(0), the spectral density of x at frequency zero.
+# 2πS(0), the spectral density of x at frequency zero: from an autoregression for
+# `lags = nothing`, or by Newey-West with `lags` lags.
+spectrum0(x, ::Nothing) = arspectrum0(x)
+spectrum0(x, lags::Integer) = longrunvariance(x, lags)
+
+# Newey-West estimate of 2πS(0), with Bartlett weights and `lags` lags (paper, Section 3). For
+# independent draws it estimates the variance of x. With a fixed number of lags it understates
+# 2πS(0) for slowly mixing chains.
 function longrunvariance(x, lags)
     e = x .- mean(x)
     γ(s) = dot(view(e, 1+s:length(e)), view(e, 1:length(e)-s)) / length(e)
-    return γ(0) + 2 * sum(s -> (1 - s / (lags + 1)) * γ(s), 1:lags; init = 0.0)
+    return γ(0) + 2 * sum(s -> (1 - s / (lags + 1)) * γ(s), 1:min(lags, length(e) - 1); init = 0.0)
+end
+
+# 2πS(0) from an autoregression fitted by Yule-Walker with the order chosen by AIC up to
+# ⌊10 log₁₀ n⌋, as `spectrum0.ar` in the R package coda (and as in MargLikeBridgeSampling):
+# σ²/(1 − ∑ᵢ φᵢ)², where σ² is the innovation variance. The Levinson-Durbin recursion gives the
+# fits of all orders from the autocovariances.
+function arspectrum0(x)
+    n = length(x)
+    maxorder = min(n - 1, floor(Int, 10 * log10(n)))
+    e = x .- mean(x)
+    γ = [dot(view(e, 1+s:n), view(e, 1:n-s)) / n for s in 0:maxorder]
+    γ[1] > 0 || return 0.0
+    φ = zeros(0)
+    v = γ[1]
+    best = (aic = n * log(v), φ = φ, v = v)
+    for k in 1:maxorder
+        κ = (γ[k+1] - sum(φ[i] * γ[k+1-i] for i in 1:k-1; init = 0.0)) / v
+        φ = [φ .- κ .* reverse(φ); κ]
+        v *= 1 - κ^2
+        v > 0 || break
+        aic = n * log(v) + 2k
+        aic < best.aic && (best = (; aic, φ, v))
+    end
+    order = length(best.φ)
+    σ² = best.v * n / (n - (order + 1))
+    return σ² / (1 - sum(best.φ; init = 0.0))^2
 end
