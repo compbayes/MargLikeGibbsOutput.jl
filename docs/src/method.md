@@ -96,7 +96,9 @@ Newey-West estimator
 ```
 
 where the number of lags ``q`` is the keyword `lags`, which is 10 by default as in the
-paper. The log posterior ordinate is ``\sum_r \ln \hat h_r``, so by the delta method the
+paper. (The paper's expression for ``\Omega_s``, on page 1316, has ``h^{(g)}`` in both
+factors, which is a typo: the Newey-West estimator needs the lag-``s`` autocovariance, with
+``h^{(g-s)}`` in the second factor, as here.) The log posterior ordinate is ``\sum_r \ln \hat h_r``, so by the delta method the
 numerical standard error of ``\ln \hat m(y)`` is
 
 ```math
