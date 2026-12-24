@@ -118,7 +118,7 @@ mean, with the long-run variance of ``u^{(g)}``. The ``u^{(g)}`` are stored as
 A difference of log marginal likelihoods for heavily overlapping data, such as
 ``\ln \hat m(y) - \ln \hat m(y_{1:t})``, is much more accurate if both runs start from the
 same random number state. Their errors are then positively correlated and largely cancel,
-but their standard errors no longer add in quadrature. [`combinednse`](@ref) gives the
+but their standard errors no longer add in quadrature. [`pairednse`](@ref) gives the
 numerical standard error of any linear combination ``\sum_k c_k \ln \hat m_k`` of such
 estimates. Draw ``g`` of each run used the same random numbers, so the draws come in pairs,
 as in a paired comparison of two means: the combination is formed draw by draw,

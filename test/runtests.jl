@@ -61,7 +61,7 @@ using Distributions, LinearAlgebra, Random, Statistics, Test
         @test posteriormean(draws, nothing).β₁ ≈ sum(d.β₁ for d in draws) / 500
     end
 
-    @testset "combinednse: estimates from common random numbers" begin
+    @testset "pairednse: estimates from common random numbers" begin
         # y ~ N(x₁β₁ + x₂β₂, I) with βⱼ ~ N(0, 1/κ): two normal blocks, so the runs for the
         # full and the training data take the same random numbers and stay in step
         rng = Xoshiro(3)
@@ -86,7 +86,7 @@ using Distributions, LinearAlgebra, Random, Statistics, Test
                       for d in (data, training)]
 
         full, train = pair(1)
-        @test combinednse([1], [full]) ≈ full.nse
+        @test pairednse([1], [full]) ≈ full.nse
         @test length(full.errorterms) == 500
         @test full.lags == 10
 
@@ -94,16 +94,16 @@ using Distributions, LinearAlgebra, Random, Statistics, Test
         # same estimates would have from independent runs (about 1.5 times as large here)
         pairs = pair.(1:300)
         differences = [f.logmarglik - t.logmarglik for (f, t) in pairs]
-        paired = sqrt(mean(combinednse([1, -1], p)^2 for p in pairs))
+        paired = sqrt(mean(pairednse([1, -1], p)^2 for p in pairs))
         independent = sqrt(mean(f.nse^2 + t.nse^2 for (f, t) in pairs))
         @test paired ≈ std(differences) rtol = 0.15
         @test paired < 0.8 * independent
 
-        @test_throws ArgumentError combinednse([1], [full, train])
+        @test_throws ArgumentError pairednse([1], [full, train])
         short = chib(Xoshiro(1), model, training, 2.0, init; ndraws = 400, burnin = 100)
-        @test_throws ArgumentError combinednse([1, -1], [full, short])
+        @test_throws ArgumentError pairednse([1, -1], [full, short])
         lagged = chib(Xoshiro(1), model, training, 2.0, init; ndraws = 500, burnin = 100, lags = 20)
-        @test_throws ArgumentError combinednse([1, -1], [full, lagged])
+        @test_throws ArgumentError pairednse([1, -1], [full, lagged])
     end
 
     @testset "latent data: probit regression of Chib (1995), Table 2" begin

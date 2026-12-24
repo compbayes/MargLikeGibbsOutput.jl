@@ -22,6 +22,6 @@ include("gibbs.jl")
 export GibbsModel, gibbs
 
 include("chib.jl")
-export chib, ChibEstimate, combinednse, posteriormean, posteriormode
+export chib, ChibEstimate, pairednse, posteriormean, posteriormode
 
 end

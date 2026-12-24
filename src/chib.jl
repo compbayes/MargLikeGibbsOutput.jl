@@ -14,7 +14,7 @@ identity `ln m(y) = ln f(y|θ*) + ln π(θ*) - ln π(θ*|y)`.
 - `errorterms`: one term per draw, `∑ᵣ hᵣ⁽ᵍ⁾/ĥᵣ`, where `hᵣ⁽ᵍ⁾` is the full conditional
   density of block `r` at draw `g` of its reduced run and `ĥᵣ` the estimated ordinate. By the
   delta method, the Monte Carlo error of `logmarglik` is minus the error of their mean, so the
-  NSE is the standard error of that mean. [`combinednse`](@ref) uses them to combine
+  NSE is the standard error of that mean. [`pairednse`](@ref) uses them to combine
   estimates from runs with common random numbers.
 - `lags`: the number of lags of the Newey-West estimate in the NSE.
 """
@@ -112,7 +112,7 @@ function logconditionals(rng, model, data, prior, start; ndraws, burnin)
 end
 
 """
-    combinednse(coefficients, estimates::AbstractVector{<:ChibEstimate})
+    pairednse(coefficients, estimates::AbstractVector{<:ChibEstimate})
 
 The numerical standard error of the linear combination `∑ₖ cₖ ln m̂ₖ` of estimates from runs
 with common random numbers: every run started from the same random number state, so that
@@ -135,10 +135,10 @@ The PML `ln m̂(y) − ln m̂(y_train)` from the same random number state:
 ```julia
 full = chib(copy(rng), model, y, prior, init)
 training = chib(copy(rng), model, y_train, prior, init)
-combinednse([1, -1], [full, training])
+pairednse([1, -1], [full, training])
 ```
 """
-function combinednse(coefficients, estimates::AbstractVector{<:ChibEstimate})
+function pairednse(coefficients, estimates::AbstractVector{<:ChibEstimate})
     length(coefficients) == length(estimates) ||
         throw(ArgumentError("there must be one coefficient per estimate"))
     allequal(length(e.errorterms) for e in estimates) ||
