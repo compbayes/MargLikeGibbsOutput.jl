@@ -85,33 +85,42 @@ data, so the log-likelihood that you supply is the one with ``z`` integrated out
 
 Let ``h^{(g)}`` be the vector with the ``B`` full conditional densities at draw ``g``,
 so that the estimated ordinates are the elements of
-``\hat h = G^{-1} \sum_g h^{(g)}``. The variance of ``\hat h`` is estimated by the
-Newey-West estimator
+``\hat h = G^{-1} \sum_g h^{(g)}``. The log posterior ordinate is ``\sum_r \ln \hat h_r``,
+so by the delta method its error is
 
 ```math
-\widehat{\text{var}}(\hat h) = \frac{1}{G} \left[ \Omega_0 +
-  \sum_{s=1}^q \left(1 - \frac{s}{q+1}\right) (\Omega_s + \Omega_s') \right],
+\sum_r \frac{\hat h_r - h_r}{h_r} = \frac{1}{G} \sum_g u^{(g)} - B,
+\qquad u^{(g)} = a' h^{(g)}, \quad a = (1/h_1, \dots, 1/h_B)',
+```
+
+and the error of ``\ln \hat m(y)`` is minus that. The numerical standard error is therefore
+the standard error of the mean of the ``u^{(g)}``, with ``a`` estimated by
+``(1/\hat h_1, \dots, 1/\hat h_B)'``. The ``u^{(g)}`` are stored as `errorterms` in the
+[`ChibEstimate`](@ref). The draws are autocorrelated, so the standard error is
+``\sqrt{2\pi S_u(0)/G}``, where ``S_u(0)`` is the spectral density of the ``u^{(g)}`` at
+frequency zero. This is the paper's ``\sqrt{a'\, \widehat{\text{var}}(\hat h)\, a}``,
+computed from one series instead of the ``B \times B`` matrix.
+
+By default, ``2\pi S_u(0)`` comes from an autoregression fitted by Yule-Walker, with the
+order chosen by AIC up to ``\lfloor 10 \log_{10} G \rfloor``, as `spectrum0.ar` in the R
+package coda. An integer `lags` gives the Newey-West estimator of the paper instead,
+
+```math
+2\pi \hat S_u(0) = \gamma_0 + 2 \sum_{s=1}^q \left(1 - \frac{s}{q+1}\right) \gamma_s,
 \qquad
-\Omega_s = \frac{1}{G} \sum_{g=s+1}^G (h^{(g)} - \hat h)(h^{(g-s)} - \hat h)',
+\gamma_s = \frac{1}{G} \sum_{g=s+1}^G (u^{(g)} - \bar u)(u^{(g-s)} - \bar u),
 ```
 
-where the number of lags ``q`` is the keyword `lags`, which is 10 by default as in the
-paper. (The paper's expression for ``\Omega_s``, on page 1316, has ``h^{(g)}`` in both
-factors, which is a typo: the Newey-West estimator needs the lag-``s`` autocovariance, with
-``h^{(g-s)}`` in the second factor, as here.) The log posterior ordinate is ``\sum_r \ln \hat h_r``, so by the delta method the
-numerical standard error of ``\ln \hat m(y)`` is
-
-```math
-\sqrt{a'\, \widehat{\text{var}}(\hat h)\, a}, \qquad a = (1/\hat h_1, \dots, 1/\hat h_B)'.
-```
+with ``q`` the keyword `lags`; the paper uses ``q = 10``. With a fixed number of lags, it
+leaves out the autocorrelation beyond lag ``q`` and downweights the rest, so it understates
+the standard error of a slowly mixing sampler. In a regression with two covariates whose
+correlation is 0.97, the mean NSE was 0.83 of the actual standard deviation with 10 lags,
+and 0.99 with the autoregression. (The paper's expression for the lag-``s`` autocovariance
+matrix ``\Omega_s``, on page 1316, has ``h^{(g)}`` in both factors, which is a typo: the
+second factor should be ``h^{(g-s)}``.)
 
 The standard error measures the variation of the estimate over repeated simulations
 with ``\theta^*`` fixed.
-
-Equivalently, the error of ``\ln \hat m(y)`` is minus the error of the mean of
-``u^{(g)} = a' h^{(g)}``, and the numerical standard error is the standard error of that
-mean, with the long-run variance of ``u^{(g)}``. The ``u^{(g)}`` are stored as
-`errorterms` in the [`ChibEstimate`](@ref).
 
 ### Estimates from common random numbers
 
@@ -126,8 +135,8 @@ as in a paired comparison of two means: the combination is formed draw by draw,
 
 This needs the runs to stay in step. A rejection sampler can take more random numbers in
 one run than in another, after which draw ``g`` of one run lines up with draw ``g + s`` of
-the other. The correlation at lags beyond `lags` is then missed, and the standard error is
-too large, up to that of independent runs; a larger `lags` recovers some of it.
+the other. A correlation at such a long lag is missed, and the standard error is too large,
+up to that of independent runs.
 
 ## When the sampler does not mix
 
